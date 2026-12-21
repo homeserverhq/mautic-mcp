@@ -16,28 +16,171 @@ class MauticAPIError(Exception):
         super().__init__(f"Mautic API error {status_code}: {message}")
 
 
-def _filter_fields(data: Any, common_set: set[str]) -> Any:
-    """Filter a record or list of records to the common field set."""
-    if isinstance(data, dict):
-        return {k: v for k, v in data.items() if k in common_set}
-    if isinstance(data, list):
-        return [_filter_fields(item, common_set) for item in data]
-    return data
+def _contact_values(contact: dict[str, Any]) -> dict[str, Any]:
+    fields = contact.get("fields")
+    if isinstance(fields, dict):
+        all_fields = fields.get("all")
+        if isinstance(all_fields, dict):
+            return all_fields
+    return {}
 
 
-def _filter_collection(value: Any, common_set: set[str]) -> Any:
-    """Filter a Mautic collection, including ID-keyed dict collections."""
+def _contact_brief(contact: Any) -> Any:
+    if not isinstance(contact, dict):
+        return contact
+    values = _contact_values(contact)
+    def pick(name: str) -> Any:
+        value = values.get(name)
+        if value is not None:
+            return value
+        return contact.get(name)
+    return {
+        "id": contact.get("id"),
+        "firstname": pick("firstname"),
+        "lastname": pick("lastname"),
+        "email": pick("email"),
+    }
+
+
+def _slim_ref(value: Any, keys: tuple[str, ...]) -> Any:
+    if not isinstance(value, dict):
+        return value
+    return {k: value.get(k) for k in keys if k in value}
+
+
+def _scalar_dict(value: Any, limit: int = 12) -> Any:
+    if not isinstance(value, dict):
+        return value
+    out: dict[str, Any] = {}
+    for k, v in value.items():
+        if isinstance(v, (dict, list)):
+            continue
+        out[k] = v
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _slim_record(record: Any, common_set: set[str], common_key: Optional[str]) -> Any:
+    if not isinstance(record, dict):
+        return record
+    base = {k: v for k, v in record.items() if k in common_set}
+    if common_key == "contact":
+        values = _contact_values(record)
+        def pick(name: str) -> Any:
+            value = values.get(name)
+            if value is not None:
+                return value
+            return record.get(name)
+        return {
+            "id": record.get("id"),
+            "firstname": pick("firstname"),
+            "lastname": pick("lastname"),
+            "email": pick("email"),
+            "company": pick("company"),
+            "owner": _slim_ref(record.get("owner"), ("id", "username", "firstName", "lastName")),
+            "dateModified": record.get("dateModified"),
+        }
+    if common_key == "company":
+        values = _contact_values(record)
+        def pick(name: str) -> Any:
+            value = values.get(name)
+            if value is not None:
+                return value
+            return record.get(name)
+        return {
+            "id": record.get("id"),
+            "companyname": pick("companyname"),
+            "companyemail": pick("companyemail"),
+            "companyphone": pick("companyphone"),
+            "companywebsite": pick("companywebsite"),
+            "companycity": pick("companycity"),
+            "dateModified": record.get("dateModified"),
+        }
+    if common_key == "note":
+        out = dict(base)
+        if "lead" in out:
+            out["lead"] = _contact_brief(out["lead"])
+        return out
+    if common_key == "device":
+        out = dict(base)
+        if "lead" in out:
+            out["lead"] = _contact_brief(out["lead"])
+        return out
+    if common_key == "submission":
+        out = dict(base)
+        if "lead" in out:
+            out["lead"] = _contact_brief(out["lead"])
+        if "form" in out:
+            out["form"] = _slim_ref(out["form"], ("id", "name"))
+        if "page" in out:
+            out["page"] = _slim_ref(out["page"], ("id", "title"))
+        return out
+    if common_key == "campaign_event_log":
+        out = dict(base)
+        if "event" in out:
+            out["event"] = _slim_ref(out["event"], ("id", "name", "type"))
+        if "campaign" in out:
+            out["campaign"] = _slim_ref(out["campaign"], ("id", "name"))
+        if "lead" in out:
+            out["lead"] = _contact_brief(out["lead"])
+        if isinstance(out.get("log"), dict):
+            out["log"] = _slim_ref(out["log"], ("id", "dateTriggered", "isScheduled", "triggerDate", "channel", "channelId"))
+        return out
+    if common_key == "message":
+        out = dict(base)
+        if isinstance(out.get("channels"), list):
+            out["channels"] = [
+                _slim_ref(c, ("channel", "channelId", "isEnabled"))
+                for c in out["channels"]
+            ]
+        if "category" in out:
+            out["category"] = _slim_ref(out["category"], ("id", "title"))
+        return out
+    if common_key == "activity":
+        out = dict(base)
+        if "event" in out:
+            out["event"] = _slim_ref(out["event"], ("id", "name", "type"))
+        if "campaign" in out:
+            out["campaign"] = _slim_ref(out["campaign"], ("id", "name"))
+        if "contact" in out:
+            out["contact"] = _contact_brief(out["contact"])
+        if "details" in out:
+            out["details"] = _scalar_dict(out["details"])
+        return out
+    if common_key == "user":
+        out = dict(base)
+        if "role" in out:
+            out["role"] = _slim_ref(out["role"], ("id", "name"))
+        return out
+    if common_key == "point_group_score":
+        out = dict(base)
+        if "pointGroup" in out:
+            out["pointGroup"] = _slim_ref(out["pointGroup"], ("id", "name", "description"))
+        return out
+    if common_key in ("contact_category", "monitoring"):
+        out = dict(base)
+        if "category" in out:
+            out["category"] = _slim_ref(out["category"], ("id", "title"))
+        return out
+    if common_key == "campaign_event":
+        out = dict(base)
+        if "campaign" in out:
+            out["campaign"] = _slim_ref(out["campaign"], ("id", "name"))
+        return out
+    return base
+
+
+def _slim_collection(value: Any, common_set: set[str], common_key: Optional[str]) -> Any:
     if isinstance(value, list):
-        return [_filter_fields(item, common_set) for item in value]
+        return [_slim_record(item, common_set, common_key) for item in value]
     if isinstance(value, dict):
         if not value:
             return value
-        # A single record has 'id' or one of the common keys at top level.
         if "id" in value or common_set.intersection(value.keys()):
-            return _filter_fields(value, common_set)
-        # Otherwise Mautic is returning a dict keyed by record ID.
+            return _slim_record(value, common_set, common_key)
         return {
-            key: _filter_fields(item, common_set) if isinstance(item, dict) else item
+            key: _slim_record(item, common_set, common_key) if isinstance(item, dict) else item
             for key, item in value.items()
         }
     return value
@@ -133,12 +276,13 @@ class MauticClient:
         common_set: Optional[set[str]],
         list_mode: bool,
         wrapper_key: Optional[str],
+        common_key: Optional[str] = None,
     ) -> Any:
         if not common_set:
             return data
         if list_mode:
             if isinstance(data, list):
-                return _filter_collection(data, common_set)
+                return _slim_collection(data, common_set, common_key)
             if isinstance(data, dict):
                 if "total" in data or (wrapper_key and wrapper_key in data):
                     out = dict(data)
@@ -151,16 +295,16 @@ class MauticClient:
                         ]
                         key = candidates[0] if candidates else None
                     if key and key in out:
-                        out[key] = _filter_collection(out[key], common_set)
+                        out[key] = _slim_collection(out[key], common_set, common_key)
                     return out
-                return _filter_fields(data, common_set)
+                return _slim_record(data, common_set, common_key)
             return data
         if isinstance(data, dict) and wrapper_key and wrapper_key in data:
             out = dict(data)
-            out[wrapper_key] = _filter_fields(data[wrapper_key], common_set)
+            out[wrapper_key] = _slim_record(data[wrapper_key], common_set, common_key)
             return out
         if isinstance(data, (dict, list)):
-            return _filter_collection(data, common_set)
+            return _slim_collection(data, common_set, common_key)
         return data
 
     async def request(
@@ -241,7 +385,7 @@ class MauticClient:
         data = await self.request(method, path, api_key, **kwargs)
         if filter_response and common_key and common_fields and not include_all_fields:
             data = self._apply_filter(
-                data, common_fields.get(common_key), list_mode, wrapper_key
+                data, common_fields.get(common_key), list_mode, wrapper_key, common_key
             )
         return self._rewrite_urls(_denormalize_response(data))
 

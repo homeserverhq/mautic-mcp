@@ -309,7 +309,12 @@ async def main() -> None:
         data = await call(session, "C10 create contact", "create_contact",
                           {"email": f"t{rid}@example.com", "firstname": "Test", "lastname": f"t{rid}-contact"})
         F["contact"] = find_id(data)
-        await call(session, "C11 get contact", "get_contact_by_id", {"id": F["contact"]})
+        contact_slim = await call(session, "C11 get contact", "get_contact_by_id", {"id": F["contact"]})
+        contact_slim_obj = first_wrapped(contact_slim or {}, "contact")
+        record("C11b contact slim excludes fields blob", "get_contact_by_id", "fields" not in contact_slim_obj, "Slim contact still contains fields blob")
+        contact_full = await call(session, "C11c get contact full", "get_contact_by_id", {"id": F["contact"], "include_all_fields": True})
+        contact_full_obj = first_wrapped(contact_full or {}, "contact")
+        record("C11d contact full includes fields blob", "get_contact_by_id", "fields" in contact_full_obj, "Full contact does not contain fields blob")
         await call(session, "C12 update contact", "update_contact", {"id": F["contact"], "company": "TestCo"})
 
         # Company
@@ -317,7 +322,12 @@ async def main() -> None:
                           {"companyname": f"t{rid}-company", "companyemail": f"company{rid}@example.com",
                            "companydescription": "Test company"})
         F["company"] = find_id(data)
-        await call(session, "C21 get company", "get_company_by_id", {"id": F["company"]})
+        company_slim = await call(session, "C21 get company", "get_company_by_id", {"id": F["company"]})
+        company_slim_obj = first_wrapped(company_slim or {}, "company")
+        record("C21b company slim excludes fields blob", "get_company_by_id", "fields" not in company_slim_obj, "Slim company still contains fields blob")
+        company_full = await call(session, "C21c get company full", "get_company_by_id", {"id": F["company"], "include_all_fields": True})
+        company_full_obj = first_wrapped(company_full or {}, "company")
+        record("C21d company full includes fields blob", "get_company_by_id", "fields" in company_full_obj, "Full company does not contain fields blob")
         await call(session, "C22 update company", "update_company", {"id": F["company"], "companydescription": "Updated company"})
 
         # Email
@@ -336,7 +346,8 @@ async def main() -> None:
         F["form"] = find_id(data)
         await call(session, "C41 get form", "get_form_by_id", {"id": F["form"]})
         await call(session, "C42 update form", "update_form", {"id": F["form"], "description": "Updated form"})
-        form_obj = first_wrapped(data, "form")
+        form_full = await call(session, "C41b get form full", "get_form_by_id", {"id": F["form"], "include_all_fields": True})
+        form_obj = first_wrapped(form_full, "form")
         F["form_field"] = None
         if isinstance(form_obj.get("fields"), list) and form_obj["fields"]:
             F["form_field"] = form_obj["fields"][0].get("id")
@@ -474,7 +485,8 @@ async def main() -> None:
                            "events": [{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "properties_json": "{\"points\":1}"}],
                            "lists": [F["segment"]]})
         F["campaign"] = find_id(data)
-        campaign_obj = first_wrapped(data, "campaign")
+        campaign_full = await call(session, "C230b get campaign full", "get_campaign_by_id", {"id": F["campaign"], "include_all_fields": True})
+        campaign_obj = first_wrapped(campaign_full, "campaign")
         F["campaign_event"] = None
         if isinstance(campaign_obj.get("events"), list) and campaign_obj["events"]:
             F["campaign_event"] = campaign_obj["events"][0].get("id")
