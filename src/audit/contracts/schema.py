@@ -23,6 +23,24 @@ REFERENCE_LIST_TOOLS = {
     "list_point_trigger_event_types",
 }
 
+EXTERNAL_SIDE_EFFECT_TOOLS = {
+    "create_asset",
+    "send_email",
+    "send_email_to_contact",
+    "reply_to_email",
+    "send_sms_to_contact",
+}
+
+MUTATION_PREFIXES = (
+    "create_", "update_", "delete_", "remove_", "add_", "bulk_", "batch_",
+    "clone_", "import_", "send_", "adjust_", "replace_", "generate_",
+    "set_", "merge_", "reassign_", "dismiss_", "empty_", "restore_",
+    "tag_", "untag_", "share_", "scan_", "run_", "upload_", "copy_",
+    "revoke_", "archive_", "enable_", "disable_", "move_", "sort_",
+    "reorder_", "start_", "stop_", "apply_", "assign_", "trigger_",
+    "patch_",
+)
+
 AGGREGATE_PREFIX_EXCEPTIONS = {
     # read-only reference/activity/get tools that are not aggregate list tools
     "get_contact_notes", "get_contact_devices", "get_contact_segments",
@@ -131,9 +149,33 @@ def _schema_checks(sc: Scenario) -> None:
         for prop in props:
             if prop in DATE_PARAMS:
                 desc = str(props[prop].get("description") or "")
-                if DATETIME_HINT not in desc:
+                duplicated = bool(
+                    re.search(rf"(?<![A-Za-z0-9_]){re.escape(prop)}\s*:", desc)
+                )
+                if not desc.startswith(DATETIME_HINT) or duplicated:
                     bad_dates.append(f"{name}.{prop}")
     check("canonical date/datetime hints on schema", not bad_dates, f"bad: {bad_dates}")
+
+    bad_open_world: list[str] = []
+    bad_open_world_reason: list[str] = []
+    for name in sorted(EXTERNAL_SIDE_EFFECT_TOOLS):
+        tool = by_name.get(name)
+        if not tool:
+            bad_open_world.append(f"{name}:missing")
+            continue
+        ann = tool.get("annotations") or {}
+        if ann.get("openWorldHint") is not True:
+            bad_open_world.append(f"{name}:openWorldHint={ann.get('openWorldHint')!r}")
+        desc = str(tool.get("description") or "")
+        if not re.search(
+            r"(?i)\b(external|outbound|smtp|sms|gateway|fetch|fetches|fetching|remote)\b",
+            desc,
+        ):
+            bad_open_world_reason.append(f"{name}:missing-reason")
+    check("external side-effect tools declare openWorldHint=True",
+          not bad_open_world, f"bad: {bad_open_world}")
+    check("external side-effect tools document outbound reason",
+          not bad_open_world_reason, f"bad: {bad_open_world_reason}")
     sc.skip("date-only class params", "", "server exposes no date-only parameters")
     sc.skip("duration class params", "", "server exposes no duration parameters")
 
@@ -185,11 +227,11 @@ def _schema_checks(sc: Scenario) -> None:
 
     exposed: list[str] = []
     for name, tool in by_name.items():
-        if name.startswith(("create_", "update_", "delete_", "remove_")):
+        if name.startswith(MUTATION_PREFIXES):
             props = (tool.get("inputSchema") or {}).get("properties") or {}
             if "include_all_fields" in props:
                 exposed.append(name)
-    check("create/update/delete do not expose include_all_fields", not exposed,
+    check("mutation tools do not expose include_all_fields", not exposed,
           f"exposed: {exposed}")
 
     update_missing_id: list[str] = []

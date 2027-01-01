@@ -787,8 +787,8 @@ async def create_campaign(
         lists: Segment IDs to attach to the campaign. Defaults to [].
         allowRestart: Whether contacts can restart the campaign. Defaults to False.
         isPublished: Whether the campaign is published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -839,8 +839,8 @@ async def update_campaign(
         lists: Optional. Segment IDs to attach to the campaign. Leave unset to keep unchanged.
         allowRestart: Optional. Whether contacts can restart the campaign. Leave unset to keep unchanged.
         isPublished: Optional. Whether the campaign is published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -958,8 +958,8 @@ async def create_email(
         category: Category ID. Defaults to 0.
         lists: Segment IDs. Defaults to [].
         isPublished: Whether the email is published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         preheaderText: Preheader text. Defaults to "".
     """
     payload: dict[str, Any] = {}
@@ -1033,8 +1033,8 @@ async def update_email(
         category: Optional. Category ID. Leave unset to keep unchanged.
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         isPublished: Optional. Whether the email is published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         preheaderText: Optional. Preheader text. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
@@ -1316,8 +1316,8 @@ async def create_page(
         category: Category ID. Defaults to 0.
         isPublished: Whether the page is published. Defaults to True.
         template: Page template. Defaults to "".
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         noIndex: Whether to add noindex. Defaults to False.
     """
     payload: dict[str, Any] = {}
@@ -1371,8 +1371,8 @@ async def update_page(
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether the page is published. Leave unset to keep unchanged.
         template: Optional. Page template. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         noIndex: Optional. Whether to add noindex. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
@@ -1458,7 +1458,7 @@ async def get_asset_by_id(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Create Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Create Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def create_asset(
     title: str,
@@ -1474,6 +1474,9 @@ async def create_asset(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new asset.
+
+    Fetches remote file metadata from the supplied file URL via outbound HTTP
+    requests made by the backend (external fetch outside the Mautic API).
 
     Args:
         title: Asset title.
@@ -2059,7 +2062,7 @@ async def create_note(
         lead: Contact ID the note belongs to.
         text: Note text.
         type: Note type, such as general or call.
-        dateTime: dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['lead'] = lead
@@ -2087,7 +2090,7 @@ async def update_note(
         lead: Optional. Contact ID the note belongs to. Leave unset to keep unchanged.
         text: Optional. Note text. Leave unset to keep unchanged.
         type: Optional. Note type, such as general or call. Leave unset to keep unchanged.
-        dateTime: Optional. dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -2326,8 +2329,8 @@ async def create_dynamic_content(
         slotName: Slot name.
         content: Dynamic content body.
         category: Category ID. Defaults to 0.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         isPublished: Whether published. Defaults to True.
     """
     payload: dict[str, Any] = {}
@@ -2372,8 +2375,8 @@ async def update_dynamic_content(
         slotName: Optional. Slot name. Leave unset to keep unchanged.
         content: Optional. Dynamic content body. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
@@ -2479,8 +2482,8 @@ async def create_point(
         category: Category ID. Defaults to 0.
         repeatable: Whether repeatable. Defaults to False.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -2526,8 +2529,8 @@ async def update_point(
         category: Optional. Category ID. Leave unset to keep unchanged.
         repeatable: Optional. Whether repeatable. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -2641,8 +2644,8 @@ async def create_trigger(
         triggerExistingLeads: Whether to trigger existing leads. Defaults to False.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -2699,8 +2702,8 @@ async def update_trigger(
         triggerExistingLeads: Optional. Whether to trigger existing leads. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -3279,8 +3282,8 @@ async def create_sms(
         language: Language code. Defaults to "".
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3323,8 +3326,8 @@ async def update_sms(
         language: Optional. Language code. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -3423,8 +3426,8 @@ async def create_stage(
         weight: Stage weight.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3463,8 +3466,8 @@ async def update_stage(
         weight: Optional. Stage weight. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -3566,8 +3569,8 @@ async def create_message(
             - channelName (str): Channel display name.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3611,8 +3614,8 @@ async def update_message(
             - channelName (str): Channel display name.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -3715,8 +3718,8 @@ async def create_notification(
         category: Category ID. Defaults to 0.
         button: Button label. Defaults to "".
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3767,8 +3770,8 @@ async def update_notification(
         category: Optional. Category ID. Leave unset to keep unchanged.
         button: Optional. Button label. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -4025,8 +4028,8 @@ async def create_focus(
         editor: Editor content. Defaults to "".
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -4084,8 +4087,8 @@ async def update_focus(
         editor: Optional. Editor content. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -4343,8 +4346,8 @@ async def create_monitoring(
         lists: Segment IDs.
         networkType: Network type.
         properties_json: Optional JSON object of properties. Defaults to "".
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['title'] = title
@@ -4385,8 +4388,8 @@ async def update_monitoring(
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         networkType: Optional. Network type. Leave unset to keep unchanged.
         properties_json: Optional. Optional JSON object of properties. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -4433,8 +4436,8 @@ async def replace_monitoring(
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         networkType: Optional. Network type. Leave unset to keep unchanged.
         properties_json: Optional. Optional JSON object of properties. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
@@ -5250,14 +5253,12 @@ async def get_campaign_contacts(
 )
 async def clone_campaign(
     campaign_id: int,
-    include_all_fields: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Clone Campaign.
 
     Args:
         campaign_id: Campaign ID to clone..
-        include_all_fields: Default False (common fields only). Set True for all fields.
     """
     url_path = f"/api/campaigns/clone/{campaign_id}"
     data = await get_client().call_tool(
@@ -5268,7 +5269,7 @@ async def clone_campaign(
         wrapper_key='campaign',
         list_mode=False,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=ALLOW_ALL_AGGREGATE,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
@@ -5423,8 +5424,8 @@ async def update_contact_campaign_event(
     Args:
         contact_id: Contact ID..
         event_id: Campaign event ID..
-        date_triggered: date_triggered: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        trigger_date: trigger_date: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        date_triggered: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        trigger_date: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     url_path = f"/api/campaigns/events/{event_id}/contact/{contact_id}/edit"
     payload: dict[str, Any] = {}
@@ -5451,7 +5452,7 @@ async def update_contact_campaign_event(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_email(
     id: int,
@@ -5461,6 +5462,9 @@ async def send_email(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send Email.
+
+    Sends the email via the backend's configured SMTP transport (outbound
+    external delivery outside the Mautic API).
 
     Args:
         id: Email ID..
@@ -5488,7 +5492,7 @@ async def send_email(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_email_to_contact(
     id: int,
@@ -5498,6 +5502,9 @@ async def send_email_to_contact(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send Email To Contact.
+
+    Sends the email to the contact via the backend's configured SMTP transport
+    (outbound external delivery outside the Mautic API).
 
     Args:
         contact_id: Contact ID..
@@ -5529,13 +5536,16 @@ async def send_email_to_contact(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Reply To Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Reply To Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def reply_to_email(
     tracking_hash: str,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Reply To Email.
+
+    Sends the reply via the backend's configured SMTP transport (outbound
+    external delivery outside the Mautic API).
 
     Args:
         tracking_hash: Email tracking hash..
@@ -5924,7 +5934,7 @@ async def delete_point_trigger_events(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send SMS To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send SMS To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_sms_to_contact(
     id: int,
@@ -5932,6 +5942,9 @@ async def send_sms_to_contact(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send SMS To Contact.
+
+    Sends the SMS via the backend's configured SMS gateway (outbound external
+    delivery outside the Mautic API).
 
     Args:
         contact_id: Contact ID..

@@ -16,6 +16,7 @@ import pkgutil
 import platform
 import sys
 from pathlib import Path
+from typing import Any
 
 from . import contracts
 from .backend import MauticAdapter
@@ -48,6 +49,19 @@ def _parse_domains(values: list[str] | None) -> set[str] | None:
             if part:
                 domains.add(part)
     return domains
+
+
+def _identity_role(profile: dict[str, Any]) -> str:
+    if not profile:
+        return ""
+    role = profile.get("role")
+    if isinstance(role, dict) and role.get("name"):
+        return str(role["name"])
+    if isinstance(role, str) and role:
+        return role
+    if profile.get("isAdmin") is not None:
+        return "admin" if profile.get("isAdmin") else "user"
+    return "unknown"
 
 
 def _fingerprint() -> dict[str, str]:
@@ -150,6 +164,8 @@ def main(argv: list[str] | None = None) -> int:
             run.tenant = {
                 "created": bool(adapter.tenant.get("created")),
                 "user_id_prefix": user_id[:8],
+                "limited": bool(adapter.tenant.get("limited")),
+                "role": adapter.tenant.get("role_name", ""),
             }
 
     live_tools = primary.tool_names()
@@ -173,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
 
     metadata = {
         "identity": {
-            "role": "admin" if (adapter and adapter.profile.get("isAdmin")) else "user",
+            "role": _identity_role(adapter.profile) if adapter else "",
             "user_id_prefix": (adapter.own_user_id[:8] if adapter else ""),
         } if adapter else {},
         "tenant": run.tenant,

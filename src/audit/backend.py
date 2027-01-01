@@ -51,6 +51,7 @@ SNAPSHOT_RESOURCES: dict[str, str] = {
     "ip_addresses": "/api/v2/ip_addresses",
     "campaign_events": "/api/campaigns/events",
     "users": "/api/users",
+    "roles": "/api/roles",
 }
 
 SENSITIVE_KEYS = (
@@ -276,11 +277,36 @@ class MauticAdapter:
             raise AuditError("tenant token mint returned no access token")
         return token
 
+    def _create_limited_role(self, run_id: str) -> dict[str, Any]:
+        role_name = f"mcpaudit-limited-{run_id}"
+        response = self._post(
+            "/api/roles/new",
+            {
+                "name": role_name,
+                "description": "Disposable limited-permission role for MCP audit",
+                "isAdmin": False,
+                "isPublished": True,
+                "rawPermissions": {
+                    "user:profile": ["editname"],
+                    "lead:leads": ["viewown"],
+                },
+            },
+        )
+        role = response.get("role") if isinstance(response, dict) else {}
+        role_id = str((role or {}).get("id") or "")
+        if not role_id:
+            raise AuditError("disposable limited role creation returned no id")
+        return {"id": role_id, "name": role_name, "created": True}
+
     def _setup_tenant(self, run_id: str) -> None:
         second_user = os.getenv("AUDIT_SECOND_USER", "").strip()
         second_password = os.getenv("AUDIT_SECOND_PASSWORD", "").strip()
         created = False
         user_id = ""
+        role_id = ""
+        role_name = ""
+        role_created = False
+        limited = False
         if second_user and second_password:
             username = second_user
             password = second_password
@@ -288,27 +314,57 @@ class MauticAdapter:
             username = f"mcpaudit-{run_id}"
             password = secrets.token_urlsafe(18) + "!9"
             email = f"{username}@example.test"
-            user = self._post(
-                "/api/users/new",
-                {
-                    "username": username,
-                    "firstName": "MCPAudit",
-                    "lastName": run_id,
-                    "email": email,
-                    "plainPassword": {
-                        "password": password,
-                        "confirm": password,
+            role = self._create_limited_role(run_id)
+            role_id = str(role["id"])
+            role_name = str(role["name"])
+            role_created = True
+            try:
+                user = self._post(
+                    "/api/users/new",
+                    {
+                        "username": username,
+                        "firstName": "MCPAudit",
+                        "lastName": run_id,
+                        "email": email,
+                        "plainPassword": {
+                            "password": password,
+                            "confirm": password,
+                        },
+                        "role": int(role_id),
+                        "isPublished": True,
                     },
-                    "role": 1,
-                    "isPublished": True,
-                },
-            )
-            user_id = str((user.get("user") or {}).get("id") or "")
-            if not user_id:
-                raise AuditError("disposable user creation returned no id")
-            created = True
-        token = self._mint_password_token(username, password)
-        self.tenant = {"user_id": user_id, "username": username, "created": created}
+                )
+                user_id = str((user.get("user") or {}).get("id") or "")
+                if not user_id:
+                    raise AuditError("disposable user creation returned no id")
+                created = True
+                limited = True
+            except Exception:
+                self._delete(f"/api/roles/{role_id}/delete")
+                raise
+        try:
+            token = self._mint_password_token(username, password)
+        except Exception:
+            if created and user_id:
+                try:
+                    self._delete(f"/api/users/{user_id}/delete")
+                except Exception:
+                    pass
+            if role_created and role_id:
+                try:
+                    self._delete(f"/api/roles/{role_id}/delete")
+                except Exception:
+                    pass
+            raise
+        self.tenant = {
+            "user_id": user_id,
+            "username": username,
+            "created": created,
+            "role_id": role_id,
+            "role_name": role_name,
+            "role_created": role_created,
+            "limited": limited,
+        }
         self.tenant_api_key = token
 
     def tenant_token(self) -> str:
@@ -319,7 +375,8 @@ class MauticAdapter:
         tenant = self.tenant
         if not tenant:
             return errors
-        user_id = tenant.get("user_id", "")
+        user_id = str(tenant.get("user_id") or "")
+        role_id = str(tenant.get("role_id") or "")
         if tenant.get("created") and user_id:
             try:
                 self._delete(f"/api/users/{user_id}/delete")
@@ -331,6 +388,17 @@ class MauticAdapter:
                     errors.append("tenant user still present after teardown")
             except Exception as exc:
                 errors.append(f"tenant teardown verification failed: {exc}")
+        if tenant.get("role_created") and role_id:
+            try:
+                self._delete(f"/api/roles/{role_id}/delete")
+            except Exception as exc:
+                errors.append(f"tenant role teardown failed: {exc}")
+            try:
+                remaining_roles = self._resource_ids("roles")
+                if role_id in remaining_roles:
+                    errors.append("tenant role still present after teardown")
+            except Exception as exc:
+                errors.append(f"tenant role teardown verification failed: {exc}")
         self.tenant = None
         self.tenant_api_key = ""
         return errors
