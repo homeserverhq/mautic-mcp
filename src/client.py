@@ -186,12 +186,30 @@ def _slim_collection(value: Any, common_set: set[str], common_key: Optional[str]
     return value
 
 
+ISO_DATETIME_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
+)
+DATEISH_WIRE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}$")
+
+
+def validate_iso_datetime(value: Any) -> Any:
+    """Validate a caller-supplied ISO 8601 datetime (explicit offset required)."""
+    if value is None or value == "":
+        return value
+    if not isinstance(value, str) or not ISO_DATETIME_RE.match(value):
+        raise ValueError(
+            f"Invalid datetime: {value}. Timezone offset is required. "
+            "Must use format: 2026-06-22T15:00:00-04:00"
+        )
+    return value
+
+
 def _normalize_datetime(value: str) -> str:
-    if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$", value):
-        parsed = dt.datetime.fromisoformat(value)
+    if ISO_DATETIME_RE.match(value):
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
         parsed = parsed.astimezone(dt.timezone.utc)
         return parsed.strftime("%Y-%m-%d %H:%M:%S")
-    if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", value):
+    if DATEISH_WIRE_RE.match(value):
         raise ValueError(
             f"Invalid datetime: {value}. Timezone offset is required. "
             "Must use format: 2026-06-22T15:00:00-04:00"
@@ -204,6 +222,9 @@ def _denormalize_datetime(value: str) -> str:
         parsed = dt.datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
         parsed = parsed.replace(tzinfo=dt.timezone.utc)
         return parsed.strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    if ISO_DATETIME_RE.match(value):
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parsed.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     return value
 
 
@@ -228,8 +249,18 @@ class MauticClient:
             )
         self.public_url = os.getenv("MAUTIC_PUBLIC_URL", "").rstrip("/") or self.base_url
         parsed_public = urlparse(self.public_url)
+        if parsed_public.scheme not in ("http", "https") or not parsed_public.netloc:
+            raise ValueError(
+                f"Invalid MAUTIC_PUBLIC_URL: {self.public_url!r}. "
+                "Expected an http:// or https:// origin."
+            )
         self.public_host = parsed_public.netloc or parsed_public.hostname or ""
         parsed_base = urlparse(self.base_url)
+        if parsed_base.scheme not in ("http", "https") or not parsed_base.netloc:
+            raise ValueError(
+                f"Invalid MAUTIC_BASE_URL: {self.base_url!r}. "
+                "Expected an http:// or https:// origin."
+            )
         self.base_host = parsed_base.netloc or parsed_base.hostname or ""
 
     def _get_headers(self, api_key: Optional[str] = None) -> dict[str, str]:
@@ -297,7 +328,10 @@ class MauticClient:
                     if key and key in out:
                         out[key] = _slim_collection(out[key], common_set, common_key)
                     return out
-                return _slim_record(data, common_set, common_key)
+                if "id" in data:
+                    return _slim_record(data, common_set, common_key)
+                # Bare dict-keyed collections (e.g. /api/contacts/list/fields).
+                return _slim_collection(data, common_set, common_key)
             return data
         if isinstance(data, dict) and wrapper_key and wrapper_key in data:
             out = dict(data)
@@ -380,6 +414,14 @@ class MauticClient:
         if payload is not None:
             kwargs["json"] = self._normalize_payload(payload)
         clean_params = self._clean_params(params)
+        if "limit" in clean_params:
+            limit_value = clean_params["limit"]
+            if isinstance(limit_value, bool) or not isinstance(limit_value, int) or limit_value <= 0:
+                raise ValueError("limit must be a positive integer")
+        if "start" in clean_params:
+            start_value = clean_params["start"]
+            if isinstance(start_value, bool) or not isinstance(start_value, int) or start_value < 0:
+                raise ValueError("start must be a non-negative integer")
         if clean_params:
             kwargs["params"] = clean_params
         data = await self.request(method, path, api_key, **kwargs)
