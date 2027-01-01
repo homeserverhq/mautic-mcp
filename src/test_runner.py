@@ -549,8 +549,18 @@ async def main() -> None:
         cloned = await call(session, "D20 clone campaign", "clone_campaign", {"campaign_id": F["campaign"]})
         F["cloned_campaign"] = find_id(cloned)
         exported = await call(session, "D21 export campaign", "export_campaign", {"campaign_id": F["campaign"]})
-        if exported is not None:
-            await call(session, "D22 import campaign", "import_campaign", {"campaign_json": json.dumps(exported)})
+        import_payload = exported if exported is not None else [{
+            "campaign": [{
+                "id": 0,
+                "name": f"t{rid}-import-fallback",
+                "description": "Fallback campaign for import test",
+                "is_published": False,
+                "canvas_settings": "",
+                "uuid": str(uuid.uuid4()),
+            }],
+            "dependencies": [],
+        }]
+        await call(session, "D22 import campaign", "import_campaign", {"campaign_json": json.dumps(import_payload)})
 
         # Contact GET subresources
         await call(session, "D23 get contact notes", "get_contact_notes", {"id": F["contact"]})
@@ -701,6 +711,7 @@ async def main() -> None:
             print("\n**ALL TESTS PASS**")
         else:
             print("\n**TESTS FAILING** — see above for details")
+            sys.exit(1)
 
 
 if __name__ == "__main__":

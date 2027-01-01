@@ -20,21 +20,21 @@ with full CRUD, actions, lookup, and system operations.
   and maximize context window efficiency.
 - **🚀 Efficient Gets** — GET responses return only commonly used fields by
   default. Full objects are available via an `include_all_fields` flag.
-- **🧪 Comprehensive Testing** — 242 automated tests covering all tool domains,
-  run via the test runner pipeline.
+- **🧪 Comprehensive Testing** — 242 automated tests covering all tool
+  domains, run via the test runner pipeline.
 - **🏷️ Tool Annotations** — All tools expose standard MCP ToolAnnotations hints
-  (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). The tags field carries
-  grouping metadata (basic/primary/advanced + mautic).
+  (readOnlyHint, destructiveHint, idempotentHint, openWorldHint). The tags field
+  carries grouping metadata (basic/primary/advanced + mautic).
 
 ## 🔧 Environment Variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `MAUTIC_BASE_URL` | Yes | Docker-internal URL of the Mautic API (e.g. `http://mautic-app`) |
+| `MAUTIC_PUBLIC_URL` | Yes | External client-facing URL of your Mautic instance (e.g. `https://mautic.example.com`). When set, certain tools apply this base URL to the response. Falls back to `MAUTIC_BASE_URL` if unset. |
 | `MCP_SERVER_PORT` | Yes | Port number the MCP server listens on |
 | `ALLOW_ALL_AGGREGATE` | No | When `true`, aggregate listing tools honor the `include_all_fields` parameter. When `false` (default), the parameter is silently forced to `False` for aggregate list operations. |
 | `IS_STATEFUL` | No | When `true`, uses stateful Streamable HTTP with session tracking. When `false` (default), uses stateless mode. |
-| `MAUTIC_PUBLIC_URL` | No | External-facing URL of your Mautic instance (e.g. `https://mautic.example.com`). Used for the outbound `Host` header and to replace internal URLs in responses. Falls back to `MAUTIC_BASE_URL` if unset. |
 
 ## 📦 Installation & Local Development
 

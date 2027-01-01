@@ -2,14 +2,14 @@ import json
 import os
 import sys
 from contextvars import ContextVar
-from typing import Any, Optional
+from typing import Any, Annotated, Optional
 
 from fastmcp import FastMCP, Context
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 from toon_mcp import json_to_toon
 
-from .client import MauticClient
+from .client import MauticClient, validate_iso_datetime
 
 _current_user_token: ContextVar[Optional[str]] = ContextVar(
     "current_user_token", default=None
@@ -90,44 +90,6 @@ class ReportFilterInput(BaseModel):
     value: str = Field(default="", description="Filter value.")
     glue: str = Field(default="and", description="Filter glue.")
 
-
-COMMON_FIELDS: dict[str, set[str]] = {
-    "contact": {'id', 'fields', 'points', 'tags', 'owner', 'dateAdded', 'dateModified'},
-    "company": {'id', 'fields', 'score', 'isPublished', 'dateAdded', 'dateModified'},
-    "segment": {'id', 'name', 'alias', 'description', 'category', 'isGlobal', 'dateModified'},
-    "campaign": {'id', 'name', 'description', 'category', 'isPublished', 'dateModified'},
-    "email": {'id', 'name', 'subject', 'emailType', 'category', 'isPublished', 'dateModified'},
-    "form": {'id', 'name', 'alias', 'category', 'isPublished', 'template', 'dateModified'},
-    "page": {'id', 'title', 'alias', 'category', 'isPublished', 'language', 'dateModified'},
-    "asset": {'id', 'title', 'alias', 'category', 'description', 'extension', 'dateModified'},
-    "tag": {'id', 'tag', 'description', 'dateModified'},
-    "category": {'id', 'title', 'alias', 'bundle', 'color', 'isPublished', 'dateModified'},
-    "field": {'id', 'label', 'alias', 'type', 'group', 'isRequired', 'dateModified'},
-    "note": {'id', 'text', 'type', 'dateTime', 'lead'},
-    "webhook": {'id', 'name', 'description', 'webhookUrl', 'category', 'isPublished', 'dateModified'},
-    "dynamic_content": {'id', 'name', 'category', 'type', 'isPublished', 'slotName', 'dateModified'},
-    "point": {'id', 'name', 'category', 'type', 'description', 'delta', 'dateModified'},
-    "trigger": {'id', 'name', 'category', 'description', 'points', 'isPublished', 'dateModified'},
-    "point_group": {'id', 'name', 'description'},
-    "insight": {'id', 'name', 'category', 'description', 'insightType', 'dateModified'},
-    "project": {'id', 'name', 'description', 'dateModified'},
-    "report": {'id', 'name', 'description', 'source', 'isScheduled', 'system'},
-    "sms": {'id', 'name', 'message', 'category', 'isPublished', 'dateModified'},
-    "stage": {'id', 'name', 'category', 'weight', 'description', 'isPublished', 'dateModified'},
-    "message": {'id', 'name', 'description', 'channels', 'category', 'isPublished', 'dateModified'},
-    "notification": {'id', 'name', 'heading', 'message', 'category', 'isPublished', 'dateModified'},
-    "device": {'id', 'lead', 'device', 'deviceBrand', 'deviceModel', 'deviceOsName'},
-    "focus": {'id', 'name', 'description', 'type', 'website', 'isPublished', 'dateModified'},
-    "contact_category": {'id', 'category', 'lead', 'manuallyRemoved', 'manuallyAdded'},
-    "monitoring": {'id', 'title', 'description', 'category', 'networkType'},
-    "campaign_event": {'id', 'name', 'eventType', 'campaign', 'isPublished', 'dateModified'},
-    "user": {"id", "username", "firstName", "lastName", "email", "role"},
-    "submission": {"id", "form", "lead", "dateSubmitted", "results", "page", "ipAddress"},
-    "activity": {"id", "event", "timestamp", "details", "contact_id", "campaign_id"},
-    "campaign_contact": {"id", "lead_id", "campaign_id", "manually_removed", "date_added"},
-    "campaign_event_log": {"id", "event", "campaign", "lead", "dateTriggered", "dateFired", "log"},
-    "point_group_score": {"groupScore", "pointGroup", "id", "name", "description"},
-}
 
 COMMON_FIELDS: dict[str, set[str]] = {
     "contact": {'id', 'fields', 'points', 'tags', 'owner', 'dateAdded', 'dateModified'},
@@ -342,6 +304,7 @@ async def update_contact(
         tags: Optional. Tag IDs. Leave unset to keep unchanged.
         stage: Optional. Stage ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether the contact is published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if email is not None:
@@ -386,7 +349,7 @@ async def update_contact(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Contact By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Contact By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_contact_by_id(
     id: int,
@@ -545,6 +508,7 @@ async def update_company(
         companyindustry: Optional. Industry. Leave unset to keep unchanged.
         score: Optional. Company score. Leave unset to keep unchanged.
         isPublished: Optional. Whether the company is published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if companyname is not None:
@@ -579,7 +543,7 @@ async def update_company(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Company By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Company By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_company_by_id(
     id: int,
@@ -652,13 +616,19 @@ async def create_segment(
     Args:
         name: Segment name.
         description: Segment description.
-        filters: List of segment filters. Each item has object, glue, field, type, operator, and filter.
+        filters: List of segment filters. Each item is an object with:
+            Example — [{"object": "lead", "glue": "and", "field": "email", "type": "email", "operator": "!empty", "filter": ""}]
+            - object (str): Object the filter applies to.
+            - glue (str): Glue for combining filters.
+            - field (str): Field alias to filter on.
+            - type (str): Filter type.
+            - operator (str): Comparison operator.
+            - filter (str): Filter value.
         alias: URL alias. Defaults to "".
         publicName: Public name. Defaults to "".
         isPublished: Whether the segment is published. Defaults to True.
         isGlobal: Whether the segment is global. Defaults to False.
         isPreferenceCenter: Whether the segment is a preference center segment. Defaults to False.
-        SegmentFilterInput item fields: object, glue, field, type, operator, filter. Example: filters=[{"field": "email", "type": "email", "operator": "!empty", "filter": ""}].
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -697,13 +667,20 @@ async def update_segment(
     Args:
         name: Optional. Segment name. Leave unset to keep unchanged.
         description: Optional. Segment description. Leave unset to keep unchanged.
-        filters: Optional. List of segment filters. Each item has object, glue, field, type, operator, and filter. Leave unset to keep unchanged.
+        filters: Optional. List of segment filters. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"object": "lead", "glue": "and", "field": "email", "type": "email", "operator": "!empty", "filter": ""}]
+            - object (str): Object the filter applies to.
+            - glue (str): Glue for combining filters.
+            - field (str): Field alias to filter on.
+            - type (str): Filter type.
+            - operator (str): Comparison operator.
+            - filter (str): Filter value.
         alias: Optional. URL alias. Leave unset to keep unchanged.
         publicName: Optional. Public name. Leave unset to keep unchanged.
         isPublished: Optional. Whether the segment is published. Leave unset to keep unchanged.
         isGlobal: Optional. Whether the segment is global. Leave unset to keep unchanged.
         isPreferenceCenter: Optional. Whether the segment is a preference center segment. Leave unset to keep unchanged.
-        SegmentFilterInput item fields: object, glue, field, type, operator, filter. Example: filters=[{"field": "email", "type": "email", "operator": "!empty", "filter": ""}].
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -726,7 +703,7 @@ async def update_segment(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Segment By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Segment By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_segment_by_id(
     id: int,
@@ -790,8 +767,8 @@ async def create_campaign(
     lists: list[int] = [],
     allowRestart: bool = False,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new campaign.
@@ -799,13 +776,19 @@ async def create_campaign(
     Args:
         name: Campaign name.
         description: Campaign description.
-        events: List of campaign events. Each item has name, type, eventType, and channel. Defaults to [].
+        events: List of campaign events. Defaults to []. Each item is an object with:
+            Example — [{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "channel": "email", "properties_json": "{\"points\":1}", "order": 1}]
+            - name (str): Event name.
+            - type (str): Event type, such as email.send or lead.changepoints.
+            - eventType (str): Event category.
+            - channel (str): Channel.
+            - properties_json (str): JSON object of event properties.
+            - order (int): Event order.
         lists: Segment IDs to attach to the campaign. Defaults to [].
         allowRestart: Whether contacts can restart the campaign. Defaults to False.
         isPublished: Whether the campaign is published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        CampaignEventInput item fields: name, type, eventType, channel. Example: events=[{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "properties_json": "{\"points\":1}"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -836,8 +819,8 @@ async def update_campaign(
     lists: list[int] = None,
     allowRestart: bool = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing campaign.
@@ -845,13 +828,20 @@ async def update_campaign(
     Args:
         name: Optional. Campaign name. Leave unset to keep unchanged.
         description: Optional. Campaign description. Leave unset to keep unchanged.
-        events: Optional. List of campaign events. Each item has name, type, eventType, and channel. Leave unset to keep unchanged.
+        events: Optional. List of campaign events. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "channel": "email", "properties_json": "{\"points\":1}", "order": 1}]
+            - name (str): Event name.
+            - type (str): Event type, such as email.send or lead.changepoints.
+            - eventType (str): Event category.
+            - channel (str): Channel.
+            - properties_json (str): JSON object of event properties.
+            - order (int): Event order.
         lists: Optional. Segment IDs to attach to the campaign. Leave unset to keep unchanged.
         allowRestart: Optional. Whether contacts can restart the campaign. Leave unset to keep unchanged.
         isPublished: Optional. Whether the campaign is published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        CampaignEventInput item fields: name, type, eventType, channel. Example: events=[{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "properties_json": "{\"points\":1}"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -874,7 +864,7 @@ async def update_campaign(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Campaign By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Campaign By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_campaign_by_id(
     id: int,
@@ -946,8 +936,8 @@ async def create_email(
     category: int = 0,
     lists: list[int] = [],
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     preheaderText: str = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -968,8 +958,8 @@ async def create_email(
         category: Category ID. Defaults to 0.
         lists: Segment IDs. Defaults to [].
         isPublished: Whether the email is published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         preheaderText: Preheader text. Defaults to "".
     """
     payload: dict[str, Any] = {}
@@ -1021,8 +1011,8 @@ async def update_email(
     category: int = None,
     lists: list[int] = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     preheaderText: str = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -1043,9 +1033,10 @@ async def update_email(
         category: Optional. Category ID. Leave unset to keep unchanged.
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         isPublished: Optional. Whether the email is published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         preheaderText: Optional. Preheader text. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -1086,7 +1077,7 @@ async def update_email(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Email By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Email By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_email_by_id(
     id: int,
@@ -1160,12 +1151,17 @@ async def create_form(
         name: Form name.
         description: Form description.
         alias: Form alias.
-        fields: List of form fields. Each item has label, type, alias, mappedObject, and mappedField.
+        fields: List of form fields. Each item is an object with:
+            Example — [{"label": "Email", "type": "email", "alias": "email", "mappedObject": "contact", "mappedField": "email"}]
+            - label (str): Field label.
+            - type (str): Field type.
+            - alias (str): Field alias.
+            - mappedObject (str): Mapped object.
+            - mappedField (str): Mapped field alias.
         template: Form template. Defaults to "".
         postAction: Action after submission. Defaults to "message".
         postActionProperty: Post-action property. Defaults to "Form submitted. Thank you!".
         isPublished: Whether the form is published. Defaults to True.
-        FormFieldInput item fields: label, type, alias, mappedObject, mappedField. Example: fields=[{"label": "Email", "type": "email", "alias": "email", "mappedObject": "contact", "mappedField": "email"}].
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -1204,12 +1200,18 @@ async def update_form(
         name: Optional. Form name. Leave unset to keep unchanged.
         description: Optional. Form description. Leave unset to keep unchanged.
         alias: Optional. Form alias. Leave unset to keep unchanged.
-        fields: Optional. List of form fields. Each item has label, type, alias, mappedObject, and mappedField. Leave unset to keep unchanged.
+        fields: Optional. List of form fields. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"label": "Email", "type": "email", "alias": "email", "mappedObject": "contact", "mappedField": "email"}]
+            - label (str): Field label.
+            - type (str): Field type.
+            - alias (str): Field alias.
+            - mappedObject (str): Mapped object.
+            - mappedField (str): Mapped field alias.
         template: Optional. Form template. Leave unset to keep unchanged.
         postAction: Optional. Action after submission. Leave unset to keep unchanged.
         postActionProperty: Optional. Post-action property. Leave unset to keep unchanged.
         isPublished: Optional. Whether the form is published. Leave unset to keep unchanged.
-        FormFieldInput item fields: label, type, alias, mappedObject, mappedField. Example: fields=[{"label": "Email", "type": "email", "alias": "email", "mappedObject": "contact", "mappedField": "email"}].
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -1232,7 +1234,7 @@ async def update_form(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Form By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Form By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_form_by_id(
     id: int,
@@ -1298,8 +1300,8 @@ async def create_page(
     category: int = 0,
     isPublished: bool = True,
     template: str = '',
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     noIndex: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -1314,8 +1316,8 @@ async def create_page(
         category: Category ID. Defaults to 0.
         isPublished: Whether the page is published. Defaults to True.
         template: Page template. Defaults to "".
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         noIndex: Whether to add noindex. Defaults to False.
     """
     payload: dict[str, Any] = {}
@@ -1353,8 +1355,8 @@ async def update_page(
     category: int = None,
     isPublished: bool = None,
     template: str = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     noIndex: bool = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -1369,9 +1371,10 @@ async def update_page(
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether the page is published. Leave unset to keep unchanged.
         template: Optional. Page template. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         noIndex: Optional. Whether to add noindex. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if title is not None:
@@ -1400,7 +1403,7 @@ async def update_page(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Page By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Page By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_page_by_id(
     id: int,
@@ -1455,7 +1458,7 @@ async def get_asset_by_id(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Create Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Create Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def create_asset(
     title: str,
@@ -1471,6 +1474,9 @@ async def create_asset(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new asset.
+
+    Fetches remote file metadata from the supplied file URL via outbound HTTP
+    requests made by the backend (external fetch outside the Mautic API).
 
     Args:
         title: Asset title.
@@ -1506,7 +1512,7 @@ async def create_asset(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Update Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Update Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)
 )
 async def update_asset(
     id: int,
@@ -1524,6 +1530,9 @@ async def update_asset(
 ) -> dict[str, Any]:
     """Update an existing asset.
 
+    Fetches remote file metadata from the supplied file URL via outbound HTTP
+    requests made by the backend (external fetch outside the Mautic API).
+
     Args:
         title: Optional. Asset title. Leave unset to keep unchanged.
         description: Optional. Asset description. Leave unset to keep unchanged.
@@ -1535,6 +1544,7 @@ async def update_asset(
         disallow: Optional. Whether to disallow downloads. Leave unset to keep unchanged.
         trackDownloads: Optional. Whether to track downloads. Leave unset to keep unchanged.
         isPublished: Optional. Whether the asset is published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if title is not None:
@@ -1561,7 +1571,7 @@ async def update_asset(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Asset By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Asset By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_asset_by_id(
     id: int,
@@ -1649,6 +1659,7 @@ async def update_tag(
     Args:
         tag: Optional. Tag name. Leave unset to keep unchanged.
         description: Optional. Tag description. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if tag is not None:
@@ -1659,7 +1670,7 @@ async def update_tag(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Tag By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Tag By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_tag_by_id(
     id: int,
@@ -1769,6 +1780,7 @@ async def update_category(
         bundle: Optional. Category bundle, such as global, contact, email, page, or asset. Leave unset to keep unchanged.
         color: Optional. Hex color. Leave unset to keep unchanged.
         isPublished: Optional. Whether the category is published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if title is not None:
@@ -1787,7 +1799,7 @@ async def update_category(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Category By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Category By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_category_by_id(
     id: int,
@@ -1882,6 +1894,7 @@ async def create_field(
         isPubliclyUpdatable: Whether publicly updatable. Defaults to False.
         isUniqueIdentifier: Whether a unique identifier. Defaults to False.
         defaultValue: Default value. Defaults to "".
+        object: Object type, such as contact or company.
     """
     payload: dict[str, Any] = {}
     payload['label'] = label
@@ -1946,6 +1959,8 @@ async def update_field(
         isPubliclyUpdatable: Optional. Whether publicly updatable. Leave unset to keep unchanged.
         isUniqueIdentifier: Optional. Whether a unique identifier. Leave unset to keep unchanged.
         defaultValue: Optional. Default value. Leave unset to keep unchanged.
+        id: The unique ID of the record.
+        object: Object type, such as contact or company.
     """
     payload: dict[str, Any] = {}
     if label is not None:
@@ -1978,7 +1993,7 @@ async def update_field(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Field By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Field By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_field_by_id(
     object: str,
@@ -2041,7 +2056,7 @@ async def create_note(
     lead: int,
     text: str,
     type: str,
-    dateTime: str = '',
+    dateTime: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new note.
@@ -2050,7 +2065,7 @@ async def create_note(
         lead: Contact ID the note belongs to.
         text: Note text.
         type: Note type, such as general or call.
-        dateTime: dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['lead'] = lead
@@ -2069,7 +2084,7 @@ async def update_note(
     lead: int = None,
     text: str = None,
     type: str = None,
-    dateTime: str = None,
+    dateTime: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing note.
@@ -2078,7 +2093,8 @@ async def update_note(
         lead: Optional. Contact ID the note belongs to. Leave unset to keep unchanged.
         text: Optional. Note text. Leave unset to keep unchanged.
         type: Optional. Note type, such as general or call. Leave unset to keep unchanged.
-        dateTime: Optional. dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        dateTime: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if lead is not None:
@@ -2093,7 +2109,7 @@ async def update_note(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Note By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Note By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_note_by_id(
     id: int,
@@ -2215,6 +2231,7 @@ async def update_webhook(
         eventsOrderbyDir: Optional. Event order direction. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether the webhook is published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2237,7 +2254,7 @@ async def update_webhook(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Webhook By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Webhook By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_webhook_by_id(
     id: int,
@@ -2301,8 +2318,8 @@ async def create_dynamic_content(
     slotName: str,
     content: str,
     category: int = 0,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     isPublished: bool = True,
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -2315,8 +2332,8 @@ async def create_dynamic_content(
         slotName: Slot name.
         content: Dynamic content body.
         category: Category ID. Defaults to 0.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
         isPublished: Whether published. Defaults to True.
     """
     payload: dict[str, Any] = {}
@@ -2347,8 +2364,8 @@ async def update_dynamic_content(
     slotName: str = None,
     content: str = None,
     category: int = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     isPublished: bool = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
@@ -2361,9 +2378,10 @@ async def update_dynamic_content(
         slotName: Optional. Slot name. Leave unset to keep unchanged.
         content: Optional. Dynamic content body. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2388,7 +2406,7 @@ async def update_dynamic_content(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Dynamic Content By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Dynamic Content By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_dynamic_content_by_id(
     id: int,
@@ -2453,8 +2471,8 @@ async def create_point(
     category: int = 0,
     repeatable: bool = False,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new point.
@@ -2467,8 +2485,8 @@ async def create_point(
         category: Category ID. Defaults to 0.
         repeatable: Whether repeatable. Defaults to False.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -2500,8 +2518,8 @@ async def update_point(
     category: int = None,
     repeatable: bool = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing point.
@@ -2514,8 +2532,9 @@ async def update_point(
         category: Optional. Category ID. Leave unset to keep unchanged.
         repeatable: Optional. Whether repeatable. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2540,7 +2559,7 @@ async def update_point(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Point By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Point By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_point_by_id(
     id: int,
@@ -2606,8 +2625,8 @@ async def create_trigger(
     triggerExistingLeads: bool = False,
     category: int = 0,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new trigger.
@@ -2616,14 +2635,20 @@ async def create_trigger(
         name: Trigger name.
         description: Trigger description.
         points: Points awarded.
-        events: Trigger events list. Each item has name, type, eventType, and channel.
+        events: Trigger events list. Each item is an object with:
+            Example — [{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "channel": "email", "properties_json": "{\"points\":1}", "order": 1}]
+            - name (str): Event name.
+            - type (str): Event type, such as email.send or lead.changepoints.
+            - eventType (str): Event category.
+            - channel (str): Channel.
+            - properties_json (str): JSON object of event properties.
+            - order (int): Event order.
         color: Trigger color. Defaults to "".
         triggerExistingLeads: Whether to trigger existing leads. Defaults to False.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        CampaignEventInput item fields: name, type, eventType, channel. Example: events=[{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "properties_json": "{\"points\":1}"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -2658,8 +2683,8 @@ async def update_trigger(
     triggerExistingLeads: bool = None,
     category: int = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing trigger.
@@ -2668,14 +2693,21 @@ async def update_trigger(
         name: Optional. Trigger name. Leave unset to keep unchanged.
         description: Optional. Trigger description. Leave unset to keep unchanged.
         points: Optional. Points awarded. Leave unset to keep unchanged.
-        events: Optional. Trigger events list. Each item has name, type, eventType, and channel. Leave unset to keep unchanged.
+        events: Optional. Trigger events list. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "channel": "email", "properties_json": "{\"points\":1}", "order": 1}]
+            - name (str): Event name.
+            - type (str): Event type, such as email.send or lead.changepoints.
+            - eventType (str): Event category.
+            - channel (str): Channel.
+            - properties_json (str): JSON object of event properties.
+            - order (int): Event order.
         color: Optional. Trigger color. Leave unset to keep unchanged.
         triggerExistingLeads: Optional. Whether to trigger existing leads. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        CampaignEventInput item fields: name, type, eventType, channel. Example: events=[{"name": "Add points", "type": "lead.changepoints", "eventType": "action", "properties_json": "{\"points\":1}"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2702,7 +2734,7 @@ async def update_trigger(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Trigger By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Trigger By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_trigger_by_id(
     id: int,
@@ -2790,6 +2822,7 @@ async def update_point_group(
     Args:
         name: Optional. Point group name. Leave unset to keep unchanged.
         description: Optional. Point group description. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2800,7 +2833,7 @@ async def update_point_group(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Point Group By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Point Group By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_point_group_by_id(
     id: int,
@@ -2916,6 +2949,7 @@ async def update_insight(
         customField: Optional. Custom field. Leave unset to keep unchanged.
         pointGroups: Optional. Point group IDs. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -2936,7 +2970,7 @@ async def update_insight(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Insight By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Insight By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_insight_by_id(
     id: int,
@@ -2963,7 +2997,7 @@ async def list_all_projects(
     Args:
         include_all_fields: Default False (common fields only). Set True for all fields.
     """
-    path = "/api/projects"
+    path = "/api/v2/projects"
     data = await get_client().call_tool(
         "GET", path, get_user_token(),
         common_key='project', wrapper_key='projects', list_mode=True,
@@ -2987,7 +3021,7 @@ async def get_project_by_id(
         id: The unique ID of the record.
         include_all_fields: Default False (common fields only). Set True for all fields.
     """
-    return await get_client().call_tool("GET", f"/api/projects/{id}", get_user_token(), common_key='project', wrapper_key='project', include_all_fields=include_all_fields, common_fields=COMMON_FIELDS)
+    return await get_client().call_tool("GET", f"/api/v2/projects/{id}", get_user_token(), common_key='project', wrapper_key='project', include_all_fields=include_all_fields, common_fields=COMMON_FIELDS)
 
 
 @mcp.tool(
@@ -3011,7 +3045,7 @@ async def create_project(
     payload['description'] = description
     if properties_json:
         payload["properties"] = json.loads(properties_json)
-    return await get_client().call_tool("POST", "/api/projects/new", get_user_token(), payload=payload, common_key='project', wrapper_key='project', include_all_fields=ALLOW_ALL_AGGREGATE, common_fields=COMMON_FIELDS)
+    return await get_client().call_tool("POST", "/api/v2/projects", get_user_token(), payload=payload, common_key='project', wrapper_key='project', include_all_fields=ALLOW_ALL_AGGREGATE, common_fields=COMMON_FIELDS)
 
 
 @mcp.tool(
@@ -3030,6 +3064,7 @@ async def update_project(
         name: Optional. Project name. Leave unset to keep unchanged.
         description: Optional. Project description. Leave unset to keep unchanged.
         properties_json: Optional. Optional JSON object of project properties. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3038,11 +3073,11 @@ async def update_project(
         payload['description'] = description
     if properties_json:
         payload["properties"] = json.loads(properties_json)
-    return await get_client().call_tool("PATCH", f"/api/projects/{id}/edit", get_user_token(), payload=payload, common_key='project', wrapper_key='project', include_all_fields=ALLOW_ALL_AGGREGATE, common_fields=COMMON_FIELDS)
+    return await get_client().call_tool("PATCH", f"/api/v2/projects/{id}", get_user_token(), payload=payload, common_key='project', wrapper_key='project', include_all_fields=ALLOW_ALL_AGGREGATE, common_fields=COMMON_FIELDS)
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Project By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Project By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_project_by_id(
     id: int,
@@ -3053,7 +3088,7 @@ async def delete_project_by_id(
     Args:
         id: The unique ID of the record to delete.
     """
-    await get_client().call_tool("DELETE", f"/api/projects/{id}/delete", get_user_token(), filter_response=False)
+    await get_client().call_tool("DELETE", f"/api/v2/projects/{id}", get_user_token(), filter_response=False)
     return {"deleted": True, "id": id}
 
 
@@ -3114,8 +3149,12 @@ async def create_report(
         description: Report description.
         source: Report data source.
         columns: List of report columns.
-        filters: List of report filters. Each item has column, condition, value, and glue. Defaults to [].
-        ReportFilterInput item fields: column, condition, value, glue. Example: filters=[{"column": "e.is_published", "condition": "eq", "value": "1", "glue": "and"}].
+        filters: List of report filters. Defaults to []. Each item is an object with:
+            Example — [{"column": "e.is_published", "condition": "eq", "value": "1", "glue": "and"}]
+            - column (str): Column name.
+            - condition (str): Filter condition.
+            - value (str): Filter value.
+            - glue (str): Filter glue.
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3146,8 +3185,13 @@ async def update_report(
         description: Optional. Report description. Leave unset to keep unchanged.
         source: Optional. Report data source. Leave unset to keep unchanged.
         columns: Optional. List of report columns. Leave unset to keep unchanged.
-        filters: Optional. List of report filters. Each item has column, condition, value, and glue. Leave unset to keep unchanged.
-        ReportFilterInput item fields: column, condition, value, glue. Example: filters=[{"column": "e.is_published", "condition": "eq", "value": "1", "glue": "and"}].
+        filters: Optional. List of report filters. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"column": "e.is_published", "condition": "eq", "value": "1", "glue": "and"}]
+            - column (str): Column name.
+            - condition (str): Filter condition.
+            - value (str): Filter value.
+            - glue (str): Filter glue.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3164,7 +3208,7 @@ async def update_report(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Report By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Report By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_report_by_id(
     id: int,
@@ -3228,8 +3272,8 @@ async def create_sms(
     language: str = '',
     category: int = 0,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new sms.
@@ -3241,8 +3285,8 @@ async def create_sms(
         language: Language code. Defaults to "".
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3272,8 +3316,8 @@ async def update_sms(
     language: str = None,
     category: int = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing sms.
@@ -3285,8 +3329,9 @@ async def update_sms(
         language: Optional. Language code. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3309,7 +3354,7 @@ async def update_sms(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Sms By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Sms By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_sms_by_id(
     id: int,
@@ -3372,8 +3417,8 @@ async def create_stage(
     weight: int,
     category: int = 0,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new stage.
@@ -3384,8 +3429,8 @@ async def create_stage(
         weight: Stage weight.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3412,8 +3457,8 @@ async def update_stage(
     weight: int = None,
     category: int = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing stage.
@@ -3424,8 +3469,9 @@ async def update_stage(
         weight: Optional. Stage weight. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3446,7 +3492,7 @@ async def update_stage(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Stage By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Stage By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_stage_by_id(
     id: int,
@@ -3509,8 +3555,8 @@ async def create_message(
     channels: list[MessageChannelInput],
     category: int = 0,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new message.
@@ -3518,12 +3564,16 @@ async def create_message(
     Args:
         name: Message name.
         description: Message description.
-        channels: List of message channels. Each item has channel, channelId, isEnabled, and channelName.
+        channels: List of message channels. Each item is an object with:
+            Example — [{"channel": "email", "channelId": 1, "isEnabled": true, "channelName": "Email"}]
+            - channel (str): Channel name.
+            - channelId (int): Channel-specific entity ID.
+            - isEnabled (bool): Whether enabled.
+            - channelName (str): Channel display name.
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        MessageChannelInput item fields: channel, channelId, isEnabled, channelName. Example: channels=[{"channel": "email", "channelId": 1, "isEnabled": True, "channelName": "Email"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3550,8 +3600,8 @@ async def update_message(
     channels: list[MessageChannelInput] = None,
     category: int = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing message.
@@ -3559,12 +3609,17 @@ async def update_message(
     Args:
         name: Optional. Message name. Leave unset to keep unchanged.
         description: Optional. Message description. Leave unset to keep unchanged.
-        channels: Optional. List of message channels. Each item has channel, channelId, isEnabled, and channelName. Leave unset to keep unchanged.
+        channels: Optional. List of message channels. Leave unset to keep unchanged. Each item is an object with:
+            Example — [{"channel": "email", "channelId": 1, "isEnabled": true, "channelName": "Email"}]
+            - channel (str): Channel name.
+            - channelId (int): Channel-specific entity ID.
+            - isEnabled (bool): Whether enabled.
+            - channelName (str): Channel display name.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        MessageChannelInput item fields: channel, channelId, isEnabled, channelName. Example: channels=[{"channel": "email", "channelId": 1, "isEnabled": True, "channelName": "Email"}].
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3585,7 +3640,7 @@ async def update_message(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Message By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Message By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_message_by_id(
     id: int,
@@ -3651,8 +3706,8 @@ async def create_notification(
     category: int = 0,
     button: str = '',
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new notification.
@@ -3666,8 +3721,8 @@ async def create_notification(
         category: Category ID. Defaults to 0.
         button: Button label. Defaults to "".
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -3703,8 +3758,8 @@ async def update_notification(
     category: int = None,
     button: str = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing notification.
@@ -3718,8 +3773,9 @@ async def update_notification(
         category: Optional. Category ID. Leave unset to keep unchanged.
         button: Optional. Button label. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -3746,7 +3802,7 @@ async def update_notification(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Notification By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Notification By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_notification_by_id(
     id: int,
@@ -3867,6 +3923,7 @@ async def update_device(
         deviceOsShortName: Optional. Device OS short name. Leave unset to keep unchanged.
         deviceOsVersion: Optional. Device OS version. Leave unset to keep unchanged.
         deviceOsPlatform: Optional. Device OS platform. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if lead is not None:
@@ -3889,7 +3946,7 @@ async def update_device(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Device By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Device By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_device_by_id(
     id: int,
@@ -3957,8 +4014,8 @@ async def create_focus(
     editor: str = '',
     category: int = 0,
     isPublished: bool = True,
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new focus.
@@ -3974,8 +4031,8 @@ async def create_focus(
         editor: Editor content. Defaults to "".
         category: Category ID. Defaults to 0.
         isPublished: Whether published. Defaults to True.
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['name'] = name
@@ -4016,8 +4073,8 @@ async def update_focus(
     editor: str = None,
     category: int = None,
     isPublished: bool = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing focus.
@@ -4033,8 +4090,9 @@ async def update_focus(
         editor: Optional. Editor content. Leave unset to keep unchanged.
         category: Optional. Category ID. Leave unset to keep unchanged.
         isPublished: Optional. Whether published. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if name is not None:
@@ -4065,7 +4123,7 @@ async def update_focus(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Focus By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Focus By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_focus_by_id(
     id: int,
@@ -4166,6 +4224,7 @@ async def update_contact_category(
         lead: Optional. Contact ID. Leave unset to keep unchanged.
         manuallyRemoved: Optional. Whether manually removed. Leave unset to keep unchanged.
         manuallyAdded: Optional. Whether manually added. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if category is not None:
@@ -4197,6 +4256,7 @@ async def replace_contact_category(
         lead: Optional. Contact ID. Leave unset to keep unchanged.
         manuallyRemoved: Optional. Whether manually removed. Leave unset to keep unchanged.
         manuallyAdded: Optional. Whether manually added. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if category is not None:
@@ -4212,7 +4272,7 @@ async def replace_contact_category(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Contact Category By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Contact Category By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_contact_category_by_id(
     id: int,
@@ -4276,8 +4336,8 @@ async def create_monitoring(
     lists: list[int],
     networkType: str,
     properties_json: str = '',
-    publishUp: str = '',
-    publishDown: str = '',
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Create a new monitoring.
@@ -4289,8 +4349,8 @@ async def create_monitoring(
         lists: Segment IDs.
         networkType: Network type.
         properties_json: Optional JSON object of properties. Defaults to "".
-        publishUp: publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        publishDown: publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     payload: dict[str, Any] = {}
     payload['title'] = title
@@ -4318,8 +4378,8 @@ async def update_monitoring(
     lists: list[int] = None,
     networkType: str = None,
     properties_json: str = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing monitoring.
@@ -4331,8 +4391,9 @@ async def update_monitoring(
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         networkType: Optional. Network type. Leave unset to keep unchanged.
         properties_json: Optional. Optional JSON object of properties. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if title is not None:
@@ -4365,8 +4426,8 @@ async def replace_monitoring(
     lists: list[int] = None,
     networkType: str = None,
     properties_json: str = None,
-    publishUp: str = None,
-    publishDown: str = None,
+    publishUp: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
+    publishDown: Annotated[str, BeforeValidator(validate_iso_datetime)] = None,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Replace an existing monitoring using PUT.
@@ -4378,8 +4439,9 @@ async def replace_monitoring(
         lists: Optional. Segment IDs. Leave unset to keep unchanged.
         networkType: Optional. Network type. Leave unset to keep unchanged.
         properties_json: Optional. Optional JSON object of properties. Leave unset to keep unchanged.
-        publishUp: Optional. publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
-        publishDown: Optional. publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Leave unset to keep unchanged.
+        publishUp: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        publishDown: ISO 8601 format (2026-06-22T15:00:00-04:00). Optional. Leave unset to keep unchanged.
+        id: The unique ID of the record.
     """
     payload: dict[str, Any] = {}
     if title is not None:
@@ -4402,7 +4464,7 @@ async def replace_monitoring(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Monitoring By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Delete Monitoring By Id', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def delete_monitoring_by_id(
     id: int,
@@ -4488,7 +4550,7 @@ async def list_contact_owners(
         wrapper_key='users',
         list_mode=True,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=include_all_fields if ALLOW_ALL_AGGREGATE else False,
         common_fields=COMMON_FIELDS,
     )
     return {"items": json_to_toon(data)}
@@ -4515,7 +4577,7 @@ async def list_contact_fields(
         wrapper_key='fields',
         list_mode=True,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=include_all_fields if ALLOW_ALL_AGGREGATE else False,
         common_fields=COMMON_FIELDS,
     )
     return {"items": json_to_toon(data)}
@@ -4748,7 +4810,7 @@ async def get_all_contacts_activity(
         wrapper_key='events',
         list_mode=True,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=include_all_fields if ALLOW_ALL_AGGREGATE else False,
         common_fields=COMMON_FIELDS,
     )
     return {"items": json_to_toon(data)}
@@ -4775,7 +4837,7 @@ async def list_contact_segments(
         wrapper_key='lists',
         list_mode=True,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=include_all_fields if ALLOW_ALL_AGGREGATE else False,
         common_fields=COMMON_FIELDS,
     )
     return {"items": json_to_toon(data)}
@@ -4893,7 +4955,7 @@ async def add_contact_utm(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Remove Contact UTM', readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Remove Contact UTM', readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False)
 )
 async def remove_contact_utm(
     id: int,
@@ -4990,23 +5052,21 @@ async def batch_add_contacts_to_company(
         company_id: Company ID.
         contact_ids: Contact IDs.
     """
-    url_path = '/api/companies/batch/addcontacts'
-    payload: dict[str, Any] = {}
-    payload['company_id'] = company_id
-    payload['contact_ids'] = contact_ids
-    payload = {"assignments": [{"companyId": company_id, "contactId": cid} for cid in contact_ids]}
-    data = await get_client().call_tool(
-        "POST",
-        url_path,
-        get_user_token(),
-        payload=payload,
-        common_key=None,
-        wrapper_key=None,
-        list_mode=False,
-        filter_response=False,
-        common_fields=COMMON_FIELDS,
-    )
-    return data if isinstance(data, dict) else {"result": data}
+    results: list[Any] = []
+    for contact_id in contact_ids:
+        url_path = f"/api/companies/{company_id}/contact/{contact_id}/add"
+        data = await get_client().call_tool(
+            "POST",
+            url_path,
+            get_user_token(),
+            common_key=None,
+            wrapper_key=None,
+            list_mode=False,
+            filter_response=False,
+            common_fields=COMMON_FIELDS,
+        )
+        results.append(data if isinstance(data, dict) else {"result": data})
+    return {"results": results}
 
 
 @mcp.tool(
@@ -5196,14 +5256,12 @@ async def get_campaign_contacts(
 )
 async def clone_campaign(
     campaign_id: int,
-    include_all_fields: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Clone Campaign.
 
     Args:
         campaign_id: Campaign ID to clone..
-        include_all_fields: Default False (common fields only). Set True for all fields.
     """
     url_path = f"/api/campaigns/clone/{campaign_id}"
     data = await get_client().call_tool(
@@ -5214,7 +5272,7 @@ async def clone_campaign(
         wrapper_key='campaign',
         list_mode=False,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=ALLOW_ALL_AGGREGATE,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
@@ -5360,8 +5418,8 @@ async def get_contact_campaign_events_for_campaign(
 async def update_contact_campaign_event(
     event_id: int,
     contact_id: int,
-    date_triggered: str = '',
-    trigger_date: str = '',
+    date_triggered: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
+    trigger_date: Annotated[str, BeforeValidator(validate_iso_datetime)] = '',
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update Contact Campaign Event.
@@ -5369,8 +5427,8 @@ async def update_contact_campaign_event(
     Args:
         contact_id: Contact ID..
         event_id: Campaign event ID..
-        date_triggered: date_triggered: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
-        trigger_date: trigger_date: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        date_triggered: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
+        trigger_date: ISO 8601 format (2026-06-22T15:00:00-04:00). Defaults to "".
     """
     url_path = f"/api/campaigns/events/{event_id}/contact/{contact_id}/edit"
     payload: dict[str, Any] = {}
@@ -5390,13 +5448,14 @@ async def update_contact_campaign_event(
         wrapper_key=None,
         list_mode=False,
         filter_response=False,
+        include_all_fields=ALLOW_ALL_AGGREGATE,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_email(
     id: int,
@@ -5406,6 +5465,9 @@ async def send_email(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send Email.
+
+    Sends the email via the backend's configured SMTP transport (outbound
+    external delivery outside the Mautic API).
 
     Args:
         id: Email ID..
@@ -5433,7 +5495,7 @@ async def send_email(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send Email To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_email_to_contact(
     id: int,
@@ -5443,6 +5505,9 @@ async def send_email_to_contact(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send Email To Contact.
+
+    Sends the email to the contact via the backend's configured SMTP transport
+    (outbound external delivery outside the Mautic API).
 
     Args:
         contact_id: Contact ID..
@@ -5474,13 +5539,16 @@ async def send_email_to_contact(
 
 
 @mcp.tool(
-    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Reply To Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'advanced', 'mautic'}, annotations=ToolAnnotations(title='Reply To Email', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def reply_to_email(
     tracking_hash: str,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Reply To Email.
+
+    Sends the reply via the backend's configured SMTP transport (outbound
+    external delivery outside the Mautic API).
 
     Args:
         tracking_hash: Email tracking hash..
@@ -5505,7 +5573,6 @@ async def reply_to_email(
 async def delete_form_fields(
     form_id: int,
     fields: list[int],
-    include_all_fields: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Delete Form Fields.
@@ -5513,7 +5580,6 @@ async def delete_form_fields(
     Args:
         form_id: Form ID..
         fields: Form field IDs to delete.
-        include_all_fields: Default False (common fields only). Set True for all fields.
     """
     url_path = f"/api/forms/{form_id}/fields/delete"
     params: dict[str, Any] = {}
@@ -5528,7 +5594,6 @@ async def delete_form_fields(
         wrapper_key='form',
         list_mode=False,
         filter_response=True,
-        include_all_fields=include_all_fields,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
@@ -5540,7 +5605,6 @@ async def delete_form_fields(
 async def delete_form_actions(
     form_id: int,
     actions: list[int],
-    include_all_fields: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Delete Form Actions.
@@ -5548,7 +5612,6 @@ async def delete_form_actions(
     Args:
         form_id: Form ID..
         actions: Form action IDs to delete.
-        include_all_fields: Default False (common fields only). Set True for all fields.
     """
     url_path = f"/api/forms/{form_id}/actions/delete"
     params: dict[str, Any] = {}
@@ -5563,7 +5626,6 @@ async def delete_form_actions(
         wrapper_key='form',
         list_mode=False,
         filter_response=True,
-        include_all_fields=include_all_fields,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
@@ -5600,7 +5662,7 @@ async def list_form_submissions(
         wrapper_key='submissions',
         list_mode=True,
         filter_response=True,
-        include_all_fields=include_all_fields,
+        include_all_fields=include_all_fields if ALLOW_ALL_AGGREGATE else False,
         common_fields=COMMON_FIELDS,
     )
     return {"items": json_to_toon(data)}
@@ -5848,7 +5910,6 @@ async def list_point_trigger_event_types(
 async def delete_point_trigger_events(
     trigger_id: int,
     events: list[int],
-    include_all_fields: bool = False,
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Delete Point Trigger Events.
@@ -5856,7 +5917,6 @@ async def delete_point_trigger_events(
     Args:
         trigger_id: Trigger ID..
         events: Trigger event IDs to delete.
-        include_all_fields: Default False (common fields only). Set True for all fields.
     """
     url_path = f"/api/points/triggers/{trigger_id}/events/delete"
     params: dict[str, Any] = {}
@@ -5871,14 +5931,13 @@ async def delete_point_trigger_events(
         wrapper_key='trigger',
         list_mode=False,
         filter_response=True,
-        include_all_fields=include_all_fields,
         common_fields=COMMON_FIELDS,
     )
     return data if isinstance(data, dict) else {"result": data}
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send SMS To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Send SMS To Contact', readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True)
 )
 async def send_sms_to_contact(
     id: int,
@@ -5886,6 +5945,9 @@ async def send_sms_to_contact(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Send SMS To Contact.
+
+    Sends the SMS via the backend's configured SMS gateway (outbound external
+    delivery outside the Mautic API).
 
     Args:
         contact_id: Contact ID..
