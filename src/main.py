@@ -1512,7 +1512,7 @@ async def create_asset(
 
 
 @mcp.tool(
-    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Update Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+    tags={'primary', 'mautic'}, annotations=ToolAnnotations(title='Update Asset', readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True)
 )
 async def update_asset(
     id: int,
@@ -1529,6 +1529,9 @@ async def update_asset(
     ctx: Context = None,
 ) -> dict[str, Any]:
     """Update an existing asset.
+
+    Fetches remote file metadata from the supplied file URL via outbound HTTP
+    requests made by the backend (external fetch outside the Mautic API).
 
     Args:
         title: Optional. Asset title. Leave unset to keep unchanged.

@@ -123,6 +123,7 @@ class MauticAdapter:
         self.snapshot_before: dict[str, dict[str, Any]] = {}
         self.tenant: dict[str, Any] | None = None
         self.tenant_api_key = ""
+        self.tenant_error = ""
         self.allowed_mutation_ids: set[str] = set()
 
     # -- low level ---------------------------------------------------------
@@ -227,13 +228,15 @@ class MauticAdapter:
             for name, obj in raw.items():
                 if obj.get("error"):
                     warnings.append(f"pre-run snapshot {name} unavailable: {obj['error']}")
+        self.tenant_error = ""
         tenant_enabled = os.getenv("AUDIT_TENANT", "true").lower() not in ("false", "0", "no")
         if tenant_enabled:
             try:
                 self._setup_tenant(run_id)
             except Exception as exc:
-                warnings.append(f"disposable second user setup failed: {exc}")
                 self.tenant = None
+                self.tenant_error = f"disposable second user setup failed: {exc}"
+                warnings.append(self.tenant_error)
         return warnings
 
     def _oauth_client(self) -> tuple[str, str]:

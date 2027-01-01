@@ -25,6 +25,7 @@ REFERENCE_LIST_TOOLS = {
 
 EXTERNAL_SIDE_EFFECT_TOOLS = {
     "create_asset",
+    "update_asset",
     "send_email",
     "send_email_to_contact",
     "reply_to_email",
@@ -84,6 +85,19 @@ def _nested_object_props(spec: dict[str, Any]) -> dict[str, Any]:
         if inner:
             return inner
     return {}
+
+
+def _remote_file_fetch_tools(tools: list[dict[str, Any]]) -> set[str]:
+    names: set[str] = set()
+    for tool in tools:
+        name = str(tool.get("name") or "")
+        props = (tool.get("inputSchema") or {}).get("properties") or {}
+        if "file" not in props:
+            continue
+        file_desc = str((props.get("file") or {}).get("description") or "")
+        if "url" in file_desc.lower() or "storageLocation" in props:
+            names.add(name)
+    return names
 
 
 def _schema_checks(sc: Scenario) -> None:
@@ -156,9 +170,12 @@ def _schema_checks(sc: Scenario) -> None:
                     bad_dates.append(f"{name}.{prop}")
     check("canonical date/datetime hints on schema", not bad_dates, f"bad: {bad_dates}")
 
+    external_tools = sorted(
+        EXTERNAL_SIDE_EFFECT_TOOLS | _remote_file_fetch_tools(tools)
+    )
     bad_open_world: list[str] = []
     bad_open_world_reason: list[str] = []
-    for name in sorted(EXTERNAL_SIDE_EFFECT_TOOLS):
+    for name in external_tools:
         tool = by_name.get(name)
         if not tool:
             bad_open_world.append(f"{name}:missing")

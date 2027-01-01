@@ -155,6 +155,13 @@ def main(argv: list[str] | None = None) -> int:
         warnings = adapter.preflight(run.run_id, full=bool(args.all))
         run.allowed_values.update(adapter.allowed_mutation_ids)
         run.warnings.extend(warnings)
+        if adapter.tenant_error:
+            run.tenant_error = adapter.tenant_error
+            run.record(
+                "isolation", "disposable_second_user",
+                "disposable tenant available", "", "FAIL",
+                adapter.tenant_error,
+            )
         if adapter.tenant:
             clients["tenant"] = AuditClient(url=args.url, token=adapter.tenant_token())
             user_id = adapter.tenant.get("user_id", "")

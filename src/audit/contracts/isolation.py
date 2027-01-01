@@ -27,8 +27,10 @@ def _role_name(entity: dict) -> str:
 @scenario("isolation", "disposable_second_user", tools=ISOLATION_TOOLS)
 def disposable_second_user(sc: Scenario) -> None:
     if "tenant" not in sc.run.clients:
+        if sc.run.tenant_error:
+            return
         sc.skip("second-user identity", "",
-                "no disposable second user available (AUDIT_TENANT disabled or setup failed)")
+                "no disposable second user available (AUDIT_TENANT disabled)")
         return
 
     primary_me = first_entity(sc.call("primary identity", "get_current_user", {}))

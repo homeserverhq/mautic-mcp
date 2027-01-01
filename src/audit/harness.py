@@ -72,6 +72,7 @@ class Run:
         self.allowed_values: set[str] = set()
         self.warnings: list[str] = []
         self.tenant: dict[str, Any] = {}
+        self.tenant_error = ""
 
     @property
     def client(self) -> AuditClient:
